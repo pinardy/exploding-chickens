@@ -32,8 +32,9 @@ function randomHumanMove(s: GameState, id: number): GameState {
 function step(s: GameState): GameState {
   if (s.phase.type === "nopeWindow") {
     if (activeBot(s) !== null) return botStep(s);
-    const human = s.phase.candidates[0];
-    return Math.random() < 0.5 ? sayNoWay(s, human) : letItHappen(s);
+    // In pass & play everyone gets asked, holding a No Way or not; only a holder can say it.
+    const holder = s.phase.candidates.find((id) => playerById(s, id).hand.some((c) => c.kind === "noway"));
+    return holder !== undefined && Math.random() < 0.5 ? sayNoWay(s, holder) : letItHappen(s);
   }
   const bot = activeBot(s);
   if (bot !== null) return botStep(s);
@@ -159,3 +160,118 @@ describe("bots and three of a kind", () => {
     expect(asked).toBeGreaterThan(0);
   });
 });
+
+describe("No Way chains", () => {
+  const solo = { mode: "solo" as const, count: 2, difficulty: "chick" as const, handLimit: null, quick: false, expansion: false };
+  /** You (player 0) play Skip; the two bots hold what's given. */
+  function skipWith(bot1: CardKind[], bot2: CardKind[], youToo: CardKind[] = []) {
+    const s = startGame(solo);
+    let id = 900;
+    s.players[0].hand = [{ id: id++, kind: "skip" }, ...youToo.map((kind) => ({ id: id++, kind }))];
+    s.players[1].hand = bot1.map((kind) => ({ id: id++, kind }));
+    s.players[2].hand = bot2.map((kind) => ({ id: id++, kind }));
+    return playCards(s, 0, [900]);
+  }
+
+  it("one No Way cancels the card", () => {
+    let s = skipWith(["noway"], []);
+    expect(s.phase).toMatchObject({ type: "nopeWindow", candidates: [1], noWays: 0 });
+    s = sayNoWay(s, 1);
+    expect(s.phase.type).toBe("turn"); // nobody left who could answer it
+    expect(s.current).toBe(0); // the Skip fizzled, so it's still your turn
+    expect(s.log[s.log.length - 1].text).toBe("Your card fizzles.");
+  });
+
+  it("a No Way answered with another lets the card through, and a third cancels it again", () => {
+    let s = skipWith(["noway"], ["noway"], ["noway"]);
+    s = sayNoWay(s, 1);
+    // Everyone but Nugget may answer, you included.
+    expect(s.phase).toMatchObject({ type: "nopeWindow", candidates: [0, 2], noWays: 1, lastNoWayBy: 1 });
+    s = sayNoWay(s, 0);
+    expect(s.phase).toMatchObject({ type: "nopeWindow", candidates: [2], noWays: 2, lastNoWayBy: 0 });
+    const twice = letItHappen(s);
+    expect(twice.current).toBe(1); // the Skip went ahead: Nugget's turn
+    const texts = twice.log.map((l) => l.text);
+    expect(texts).toContain("You say No Way to Nugget's No Way!");
+    expect(texts).toContain("Your Skip goes ahead after all.");
+
+    s = sayNoWay(s, 2);
+    expect(s.phase.type).toBe("turn");
+    expect(s.current).toBe(0); // three No Ways: off again
+    expect(s.discard.filter((c) => c.kind === "noway")).toHaveLength(3);
+  });
+
+  it("in pass & play asks every other person, and a No Way can't be said without the card", () => {
+    const s = startGame({ mode: "hotseat", count: 3, difficulty: "hen", handLimit: null, quick: false, expansion: false });
+    s.players[0].hand = [{ id: 900, kind: "skip" }];
+    s.players[1].hand = [{ id: 901, kind: "hen" }];
+    s.players[2].hand = [{ id: 902, kind: "noway" }];
+    const w = playCards(s, 0, [900]);
+    expect(w.phase).toMatchObject({ type: "nopeWindow", candidates: [1, 2] });
+    expect(sayNoWay(w, 1)).toEqual(w);
+    expect(letItHappen(w).current).toBe(1);
+  });
+
+  it("a Rooster bot fights to get its own cancelled card back", () => {
+    const s = startGame({ ...solo, count: 1, difficulty: "rooster" });
+    s.players[0].hand = [{ id: 900, kind: "noway" }];
+    s.players[1].hand = [{ id: 901, kind: "skip" }, { id: 902, kind: "noway" }];
+    s.current = 1;
+    let w = playCards(s, 1, [901]);
+    w = sayNoWay(w, 0);
+    expect(w.phase).toMatchObject({ type: "nopeWindow", candidates: [1], noWays: 1 });
+    let answered = 0;
+    for (let i = 0; i < 200; i++) {
+      const after = botStep(w);
+      if (after.discard.filter((c) => c.kind === "noway").length === 2) {
+        answered++;
+        expect(after.current).toBe(0); // its Skip went ahead: your turn
+      }
+    }
+    expect(answered).toBeGreaterThan(150); // Rooster answers about 90% of the time
+  });
+});
+
+describe("hand limit", () => {
+  const limited = { mode: "solo" as const, count: 1, difficulty: "chick" as const, handLimit: 4, quick: false, expansion: false };
+  const cards = (start: number, ...kinds: CardKind[]) => kinds.map((kind, i) => ({ id: start + i, kind }));
+
+  it("a steal that takes you over means discarding back down, and your turn goes on", () => {
+    let s = startGame(limited);
+    s.players[0].hand = cards(900, "hen", "hen", "skip", "peek", "favor");
+    s.players[1].hand = cards(950, "egg");
+    s = playCards(s, 0, [900, 901], 1);
+    expect(s.players[0].hand).toHaveLength(4); // 5 - 2 + 1: at the limit, fine
+    expect(s.phase.type).toBe("turn");
+
+    let t = startGame(limited);
+    t.players[0].hand = cards(900, "hen", "hen", "skip", "peek", "favor", "shuffle");
+    t.players[1].hand = cards(950, "egg");
+    t = playCards(t, 0, [900, 901], 1);
+    expect(t.phase).toEqual({ type: "discardDown", count: 1, midTurn: true });
+    t = discardCards(t, [t.players[0].hand[0].id]);
+    expect(t.phase.type).toBe("turn");
+    expect(t.current).toBe(0); // still your turn
+    expect(t.players[0].hand).toHaveLength(4);
+  });
+
+  it("so does a Favor, and a draw over the limit still ends the turn", () => {
+    let s = startGame(limited);
+    s.players[0].hand = cards(900, "favor", "skip", "peek", "hen", "egg");
+    s.players[1].hand = cards(950, "rooster");
+    s = playCards(s, 0, [900], 1);
+    s = giveFavorCard(s, 950);
+    expect(s.phase).toEqual({ type: "discardDown", count: 1, midTurn: true });
+    s = discardCards(s, [903]);
+    expect(s.phase.type).toBe("turn");
+    expect(s.current).toBe(0);
+
+    s.deck.unshift({ id: 990, kind: "chick" });
+    s.players[0].hand = cards(900, "skip", "peek", "hen", "egg");
+    s = drawCard(s);
+    expect(s.phase).toEqual({ type: "discardDown", count: 1 });
+    s = discardCards(s, [900]);
+    expect(s.current).toBe(1); // the draw ended your turn
+  });
+});
+

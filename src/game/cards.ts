@@ -42,7 +42,7 @@ export const CARD_INFO: Record<CardKind, CardInfo> = {
   shuffle: { name: "Coop Shuffle", emoji: "🔀", text: "Shuffle the draw pile.", short: "Shuffle the pile.", hue: "#7a4fb5" },
   peek: { name: "Peek", emoji: "👁️", text: "Look at the top three cards of the draw pile.", short: "See the top 3 cards.", hue: "#2a9d8f" },
   favor: { name: "Favor", emoji: "🤝", text: "Pick a player. They give you a card of their choice.", short: "They give you a card.", hue: "#c2893c" },
-  noway: { name: "No Way", emoji: "✋", text: "Cancel another player's action card. Play it any time.", short: "Cancel an action card.", hue: "#444" },
+  noway: { name: "No Way", emoji: "✋", text: "Cancel another player's action card, or answer someone's No Way with your own. Play it any time.", short: "Cancel an action card.", hue: "#444" },
   reverse: { name: "Reverse", emoji: "🔁", text: "End your turn without drawing, and flip the turn order.", short: "End turn, flip order.", hue: "#3a7bd5" },
   escape: { name: "Great Escape", emoji: "🪂", text: "End your turn without drawing, even if you owe several turns.", short: "End all your turns.", hue: "#1f6fb5" },
   bottom: { name: "Bottom Feeder", emoji: "🐛", text: "End your turn by drawing from the bottom of the pile instead of the top.", short: "Draw from the bottom.", hue: "#6b8e23" },

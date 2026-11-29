@@ -266,7 +266,9 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
     );
 
   return (
-    <div className="game">
+    // In pass & play the phone goes round the table while people decide on No Way: keep the
+    // cards and pile knowledge of whoever was holding it out of sight meanwhile.
+    <div className={`game ${hotseat && phase.type === "nopeWindow" ? "concealed" : ""}`}>
       <div className="topbar">
         <h1>Exploding Chickens</h1>
         <button type="button" className="gear" aria-label="Settings and game menu" onClick={() => setSheet("settings")}>
@@ -278,7 +280,8 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
       <Seats
         players={state.players.filter((p) => p.id !== me.id)}
         currentId={cur.id}
-        thinkingId={showingEvent ? null : activeBot(state)}
+        // Not while bots weigh up a No Way: a wobbling seat would show who holds one.
+        thinkingId={showingEvent || phase.type === "nopeWindow" ? null : activeBot(state)}
         quip={state.quip}
         lastPlay={state.lastPlay}
       />
@@ -416,6 +419,8 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
           action={phase.action}
           actor={playerById(state, phase.action.actorId)}
           candidates={phase.candidates.map((id) => playerById(state, id)).filter((p) => p.isHuman)}
+          noWays={phase.noWays ?? 0}
+          lastNoWayBy={phase.lastNoWayBy === undefined ? null : playerById(state, phase.lastNoWayBy)}
           viewerId={me.id}
           hotseat={hotseat}
           seconds={NOPE_WINDOW_MS[state.mode] / 1000}

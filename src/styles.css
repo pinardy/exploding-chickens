@@ -1380,7 +1380,9 @@ button.gear:active {
   justify-content: flex-start;
   padding-left: 8px;
 }
-.hand .card.selected {
+/* Raise the selected card over its neighbours only when they don't overlap: in a fanned hand it
+   would cover the strip of the next card, the very one you'd tap to make a pair. */
+.hand:not(.fanned) .card.selected {
   z-index: 1;
 }
 
@@ -1970,4 +1972,17 @@ input.depth {
   opacity: 1;
   border-top: 1px solid currentColor;
   border-top-color: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+/* ---------- No Way: chains, and keeping a hand private while the phone goes round ---------- */
+.game.concealed .handwrap,
+.game.concealed .known {
+  visibility: hidden;
+}
+.noway-status {
+  font-weight: 600;
+}
+.noway-empty {
+  color: var(--barn);
+  font-weight: 600;
 }

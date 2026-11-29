@@ -84,13 +84,19 @@ function receiveDraw(s: GameState, p: Player, card: Card) {
   p.hand.push(card);
   cue(s, "draw");
   narrate.drew(s, p, card);
+  if (!overHandLimit(s, p, false)) finishOneTurn(s);
+}
+
+/**
+ * The current player just gained a card: if that takes them over the hand limit, they discard
+ * down before anything else happens. True when it did.
+ */
+function overHandLimit(s: GameState, p: Player, midTurn: boolean): boolean {
   const over = s.handLimit === null ? 0 : p.hand.length - s.handLimit;
-  if (over > 0) {
-    narrate.overLimit(s, p, over);
-    s.phase = { type: "discardDown", count: over };
-  } else {
-    finishOneTurn(s);
-  }
+  if (over <= 0) return false;
+  narrate.overLimit(s, p, over);
+  s.phase = { type: "discardDown", count: over, ...(midTurn ? { midTurn } : {}) };
+  return true;
 }
 
 /** Hot Chicken tosses it on, an Extinguisher puts it out, otherwise boom. */
@@ -165,7 +171,8 @@ export function discardCards(state: GameState, cardIds: number[]): GameState {
   cue(s, "pop");
   narrate.discarded(s, p, cards);
   const left = s.phase.count - cards.length;
-  if (left > 0) s.phase = { type: "discardDown", count: left };
+  if (left > 0) s.phase = { ...s.phase, count: left };
+  else if (s.phase.midTurn) s.phase = { type: "turn" };
   else finishOneTurn(s);
   return s;
 }
@@ -227,33 +234,63 @@ export function playCards(state: GameState, playerId: number, cardIds: number[],
   const action: PendingAction = { actorId: p.id, kind, cards, targetId, ...(needsNamedCard(kind) ? { named } : {}) };
   narrate.played(s, p, action, targetId !== undefined ? playerById(s, targetId) : null);
 
-  const candidates = alivePlayers(s)
-    .filter((o) => o.id !== p.id && hasCard(o, "noway"))
-    .map((o) => o.id);
-  if (candidates.length > 0) {
-    s.phase = { type: "nopeWindow", action, candidates };
-  } else {
-    resolveAction(s, action);
-  }
+  openNopeWindow(s, action, 0, p.id);
   return s;
 }
 
-/** A candidate plays No Way: the pending action is cancelled and the actor's turn continues. */
+/**
+ * Who gets a say on the latest card or No Way: anyone else holding a No Way. In pass & play
+ * every other person gets asked whether or not they hold one, so that the question coming up
+ * at all doesn't tell the table someone has a No Way.
+ */
+function nopeCandidates(s: GameState, excludeId: number): number[] {
+  return alivePlayers(s)
+    .filter((o) => o.id !== excludeId && (hasCard(o, "noway") || (s.mode === "hotseat" && o.isHuman)))
+    .map((o) => o.id);
+}
+
+/** Give everyone else their chance to object, or settle the card at once if nobody can. */
+function openNopeWindow(s: GameState, action: PendingAction, noWays: number, lastById: number) {
+  const candidates = nopeCandidates(s, lastById);
+  if (candidates.length > 0) {
+    s.phase = { type: "nopeWindow", action, candidates, noWays, ...(noWays > 0 ? { lastNoWayBy: lastById } : {}) };
+  } else {
+    settleAction(s, action, noWays);
+  }
+}
+
+/** Nobody else objects: an odd number of No Ways cancels the card, an even number lets it through. */
+function settleAction(s: GameState, action: PendingAction, noWays: number) {
+  s.phase = { type: "turn" };
+  if (noWays % 2 === 1) {
+    narrate.cancelled(s, playerById(s, action.actorId));
+    return;
+  }
+  if (noWays > 0) narrate.goesAhead(s, playerById(s, action.actorId), action);
+  resolveAction(s, action);
+}
+
+/**
+ * A candidate plays No Way: on the card if nobody has yet, otherwise on the last No Way. Everyone
+ * else (the card's player included) then gets the chance to answer it with another.
+ */
 export function sayNoWay(state: GameState, playerId: number): GameState {
   const s = structuredClone(state);
   if (s.phase.type !== "nopeWindow" || !s.phase.candidates.includes(playerId)) return s;
   const h = playerById(s, playerId);
   const card = hasCard(h, "noway");
   if (!card) return s;
+  const { action, lastNoWayBy } = s.phase;
+  const noWays = (s.phase.noWays ?? 0) + 1;
   s.discard.push(...takeFromHand(h, [card.id]));
   s.lastPlay = { id: s.nextId++, actorId: h.id, cardIds: [card.id] };
   cue(s, "buzz");
-  narrate.noWay(s, h, playerById(s, s.phase.action.actorId));
-  s.phase = { type: "turn" };
+  narrate.noWay(s, h, playerById(s, noWays === 1 ? action.actorId : lastNoWayBy!), noWays);
+  openNopeWindow(s, action, noWays, h.id);
   return s;
 }
 
-/** Some candidates decline to cancel. When nobody is left to decide, the action resolves. */
+/** Some candidates decline to object. When nobody is left to decide, the card is settled. */
 export function passOnNope(state: GameState, playerIds: number[]): GameState {
   const s = structuredClone(state);
   if (s.phase.type !== "nopeWindow") return s;
@@ -261,9 +298,7 @@ export function passOnNope(state: GameState, playerIds: number[]): GameState {
   if (remaining.length > 0) {
     s.phase = { ...s.phase, candidates: remaining };
   } else {
-    const { action } = s.phase;
-    s.phase = { type: "turn" };
-    resolveAction(s, action);
+    settleAction(s, s.phase.action, s.phase.noWays ?? 0);
   }
   return s;
 }
@@ -385,6 +420,7 @@ function resolveAction(s: GameState, a: PendingAction) {
       p.hand.push(stolen);
       cue(s, "cluck");
       narrate.stole(s, p, t, stolen);
+      overHandLimit(s, p, true);
       return;
     }
 
@@ -396,6 +432,7 @@ function resolveAction(s: GameState, a: PendingAction) {
         cue(s, "cluck");
       }
       narrate.namedTake(s, p, t, a.named!, !!wanted);
+      if (wanted) overHandLimit(s, p, true);
       return;
     }
   }
@@ -416,6 +453,7 @@ export function giveFavorCard(state: GameState, cardId: number): GameState {
   cue(s, "cluck");
   narrate.handedOver(s, giver, to, card);
   s.phase = { type: "turn" };
+  overHandLimit(s, to, true);
   return s;
 }
 
