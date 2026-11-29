@@ -65,8 +65,20 @@ export const narrate = {
     log(s, `${p.name} played ${actionLabel(a)}${target ? ` on ${isYou(s, target) ? "you" : target.name}` : ""}${askingFor(a)}.`);
   },
 
-  noWay(s: GameState, h: Player, actor: Player) {
-    log(s, `${who(s, h, "say", "says")} No Way! ${actor.name}'s card fizzles.`, isYou(s, actor) ? "bad" : "good");
+  /** `against` played the card (first No Way) or the No Way being answered (later ones). */
+  noWay(s: GameState, h: Player, against: Player, noWays: number) {
+    const whose = isYou(s, against) ? "your" : `${against.name}'s`;
+    log(s, `${who(s, h, "say", "says")} No Way${noWays > 1 ? ` to ${whose} No Way` : ""}!`, isYou(s, h) ? "good" : isYou(s, against) ? "bad" : "normal");
+  },
+
+  /** After the No Ways, the card is off. */
+  cancelled(s: GameState, actor: Player) {
+    log(s, `${isYou(s, actor) ? "Your" : `${actor.name}'s`} card fizzles.`, isYou(s, actor) ? "bad" : "normal");
+  },
+
+  /** After the No Ways, the card goes ahead after all. */
+  goesAhead(s: GameState, actor: Player, a: PendingAction) {
+    log(s, `${isYou(s, actor) ? "Your" : `${actor.name}'s`} ${actionLabel(a)} goes ahead after all.`, isYou(s, actor) ? "good" : "normal");
   },
 
   skipped(s: GameState, p: Player) {

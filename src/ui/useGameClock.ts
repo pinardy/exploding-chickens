@@ -32,11 +32,13 @@ export function useGameClock(state: GameState, setState: Dispatch<SetStateAction
     return () => clearTimeout(t);
   }, [state.event, setState, pace, eventIsPersons]);
 
-  // Once only people are left deciding, the No Way window times out.
+  // Once only people are left deciding, the No Way window times out. Each No Way said opens a
+  // fresh chance to answer it, with its own full countdown.
   const humansDeciding = phaseType === "nopeWindow" && bot === null;
+  const noWays = state.phase.type === "nopeWindow" ? (state.phase.noWays ?? 0) : 0;
   useEffect(() => {
     if (!humansDeciding) return;
     const t = setTimeout(() => setState((s) => letItHappen(s)), NOPE_WINDOW_MS[state.mode]);
     return () => clearTimeout(t);
-  }, [humansDeciding, state.mode, setState]);
+  }, [humansDeciding, noWays, state.mode, setState]);
 }

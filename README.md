@@ -26,7 +26,7 @@ A card game of nerve for your phone. Draw cards, don't draw the chicken, make ev
 | 🔀 Coop Shuffle | Shuffle the pile |
 | 👁️ Peek | See the top 3 cards |
 | 🤝 Favor | A player of your choice gives you a card of theirs |
-| ✋ No Way | Cancel another player's action |
+| ✋ No Way | Cancel another player's action, or answer a No Way with another |
 | 🔁 Reverse | End your turn without drawing and flip the turn order |
 | 🐔 Hen, Rooster, Chick, Egg | Two of a kind steal a random card; three of a kind name the card you want |
 

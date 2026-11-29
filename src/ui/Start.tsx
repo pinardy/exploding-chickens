@@ -183,7 +183,7 @@ export function Start({ saved, onStart, onResume, onDiscardSaved }: Props) {
         <label className="chip">
           <input type="checkbox" checked={handLimit} onChange={(e) => setHandLimit(e.target.checked)} />
           <span>Hand limit {HAND_LIMIT}</span>
-          <small>Draw over it and you discard</small>
+          <small>Go over it and you discard</small>
         </label>
       </div>
 
@@ -198,7 +198,7 @@ export function Start({ saved, onStart, onResume, onDiscardSaved }: Props) {
           <li>Draw an Exploding Chicken and you’re out — unless you hold an Extinguisher. Then you put the chicken back in the pile wherever you want.</li>
           <li>Skip, Reverse and Double Peck end your turn without drawing. Double Peck makes the next player take two turns, and it stacks.</li>
           <li>Two matching plain chickens steal a random card; three let you name the card you want. Favor makes someone hand you a card of their choice.</li>
-          <li>No Way cancels an opponent’s action card. You get a few seconds to use it.</li>
+          <li>No Way cancels an opponent’s action card, and a No Way can be answered with another. You get a few seconds to use it.</li>
           <li>Tap a card to select it; press and hold to read what it does. Double-tap or swipe a card up to play it straight away.</li>
           <li>Tap the log to see everything that’s happened, and the discard pile to see what’s been played.</li>
           <li>In pass &amp; play, hand the phone over when the screen asks. Only the person holding it sees their cards.</li>

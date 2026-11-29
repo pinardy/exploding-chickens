@@ -85,7 +85,7 @@ export function botStep(s: GameState): GameState {
     case "discardDown":
       return discardCards(s, [cheapestCard(bot.hand)]);
     case "nopeWindow":
-      return decideNoWay(s, s.phase.action, s.phase.candidates, profile);
+      return decideNoWay(s, s.phase.action, s.phase.candidates, s.phase.noWays ?? 0, profile);
     default:
       return s;
   }
@@ -218,14 +218,26 @@ function cheapestCard(hand: Card[]): number {
   return hand[0].id;
 }
 
-/** Every bot candidate decides at once; the first one to object cancels the action. */
-function decideNoWay(s: GameState, action: PendingAction, candidates: number[], pr: BotProfile): GameState {
+/**
+ * Every bot candidate decides at once; the first one to say No Way does. `noWays` is how many
+ * have been said already: while the card is going ahead (even), bots it hurts try to stop it;
+ * once it's off (odd), only its player wants it back.
+ */
+function decideNoWay(s: GameState, action: PendingAction, candidates: number[], noWays: number, pr: BotProfile): GameState {
   const bots = candidates.map((id) => playerById(s, id)).filter((p) => !p.isHuman);
+  const goingAhead = noWays % 2 === 0;
   for (const bot of bots) {
-    const aimedAtMe = action.targetId === bot.id || (action.kind === "peck" && nextAlive(s, s.current).id === bot.id);
-    // Rooster protects what it knows: a Shuffle would wipe its map of the pile.
-    const knowledgeThreatened = pr.placement === "cunning" && action.kind === "shuffle" && s.botKnowledge[bot.id].length > 0;
-    const chance = aimedAtMe ? pr.nopeTargeted : knowledgeThreatened ? 0.5 : pr.nopeOther;
+    let chance: number;
+    if (bot.id === action.actorId) {
+      chance = goingAhead ? 0 : pr.nopeTargeted;
+    } else if (!goingAhead) {
+      chance = 0;
+    } else {
+      const aimedAtMe = action.targetId === bot.id || (action.kind === "peck" && nextAlive(s, s.current).id === bot.id);
+      // Rooster protects what it knows: a Shuffle would wipe its map of the pile.
+      const knowledgeThreatened = pr.placement === "cunning" && action.kind === "shuffle" && s.botKnowledge[bot.id].length > 0;
+      chance = aimedAtMe ? pr.nopeTargeted : knowledgeThreatened ? 0.5 : pr.nopeOther;
+    }
     if (Math.random() < chance) return withQuip(sayNoWay(s, bot.id), bot, "noped");
   }
   return passOnNope(s, bots.map((b) => b.id));

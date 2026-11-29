@@ -51,14 +51,21 @@ export interface PendingAction {
 
 export type Phase =
   | { type: "turn" }
-  /** A card was played; `candidates` hold No Way and haven't decided yet. */
-  | { type: "nopeWindow"; action: PendingAction; candidates: number[] }
+  /**
+   * A card was played and others may object: `candidates` haven't decided yet. Each No Way
+   * can itself be answered with another, so `noWays` counts them: odd means the card is off.
+   * `lastNoWayBy` said the latest one. (Both missing in games saved before chains existed.)
+   */
+  | { type: "nopeWindow"; action: PendingAction; candidates: number[]; noWays?: number; lastNoWayBy?: number }
   | { type: "peek"; cards: Card[] }
   /** `turnContinues` when the chicken was tossed to this player: they place it and then take their turn. */
   | { type: "placeChicken"; card: Card; turnContinues: boolean }
   | { type: "favorGive"; giverId: number; toId: number }
-  /** Over the hand limit: the current player must discard `count` cards. */
-  | { type: "discardDown"; count: number }
+  /**
+   * Over the hand limit: the current player must discard `count` cards. After a draw that ends
+   * the turn; `midTurn` is set when a stolen or given card took them over, and the turn goes on.
+   */
+  | { type: "discardDown"; count: number; midTurn?: boolean }
   | { type: "gameOver" };
 
 export interface LogEntry {
