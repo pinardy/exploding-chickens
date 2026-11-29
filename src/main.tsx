@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import "./fonts.css";
 import "./styles.css";
 
 // Offline support when served from a real origin. On a single-file preview there is no sw.js; the rejection is ignored.
