@@ -1,8 +1,10 @@
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { CARD_INFO, type Card, type CardKind, type PlayError, type PlayKind } from "../game";
 import { CardView } from "./CardView";
 
 const DEAL_STAGGER_MS = 60;
+/** How long cards take to slide over when one joins or leaves the hand. */
+const GLIDE_MS = 220;
 /** When the hand is too wide, cards overlap, but always leave at least this much of each one showing. */
 const MIN_VISIBLE_PX = 40;
 
@@ -58,10 +60,52 @@ function useFan(count: number) {
   return { ref, overlap };
 }
 
+const calm = () => document.documentElement.dataset.motion === "reduced" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * When a card joins or leaves, the others slide to their new places instead of jumping there.
+ * After each render, any card that has moved is started from where it sat at the last paint
+ * and eased home. It moves `translate`, which adds to the card's own transform (the lift on
+ * select, the deal-in), so neither gets in the other's way.
+ */
+function useGlide(row: RefObject<HTMLDivElement>, ids: number[]) {
+  /** Where each card sat, and how wide the row was, when the screen was last painted. */
+  const painted = useRef({ left: new Map<number, number>(), width: 0 });
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const cards = el.querySelectorAll<HTMLElement>(".card");
+    // offsetLeft is the laid-out position: scrolling the hand and running animations don't change it.
+    const now = { left: new Map(ids.map((id, i) => [id, cards[i].offsetLeft])), width: el.clientWidth };
+    const glides: Animation[] = [];
+    // Not across a resize or rotation: there everything moves, and nothing is being followed.
+    if (now.width === painted.current.width && !calm()) {
+      ids.forEach((id, i) => {
+        const dx = (painted.current.left.get(id) ?? now.left.get(id)!) - now.left.get(id)!;
+        const glide = dx !== 0 && cards[i].animate?.([{ translate: `${dx}px 0` }, { translate: "0 0" }], { duration: GLIDE_MS, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
+        if (glide) glides.push(glide);
+      });
+    }
+    let shown = false;
+    const frame = requestAnimationFrame(() => {
+      shown = true;
+      painted.current = now;
+    });
+    return () => {
+      // Rendered again before this layout reached the screen (the fan re-fitting): it was only
+      // a step on the way, so the next pass starts over from the painted positions.
+      if (shown) return;
+      cancelAnimationFrame(frame);
+      glides.forEach((g) => g.cancel());
+    };
+  });
+}
+
 /** The viewer's cards and the Play / Draw buttons. Tap to select, hold to read, double-tap or swipe up to play. */
 export function Hand({ hand, selected, playable, canDraw, drawArmed, active, onToggle, onQuickPlay, onHold, onPlay, onDraw }: Props) {
   const sorted = useMemo(() => hand.slice().sort(byKind), [hand]);
   const { ref, overlap } = useFan(sorted.length);
+  useGlide(ref, sorted.map((c) => c.id));
 
   // Each card's entry delay, set once when it first shows up: cards that arrive together (the
   // opening hand, a scramble) are dealt one after another, and a card drawn later comes
