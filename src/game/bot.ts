@@ -6,7 +6,10 @@
 //   chick   — barely looks at the pile, forgets everything, plays at random
 //   hen     — peeks, dodges a known chicken, grabs cards when short
 //   rooster — remembers the top of the pile, counts Extinguishers, aims
-//             chickens at whoever is exposed, saves No Way for what matters
+//             chickens at whoever is exposed, saves No Way for what matters,
+//             distrusts the top card right after someone else puts a chicken
+//             back, steals for an Extinguisher when exposed, and holds Double
+//             Peck for when it's needed
 
 import { PLAIN_KINDS, type Card, type CardKind } from "./cards";
 import { discardCards, drawCard, giveFavorCard, passOnNope, placeChicken, playCards, sayNoWay } from "./rules";
@@ -39,7 +42,7 @@ const PROFILES: Record<Difficulty, BotProfile> = {
     grabCards: 0.5, shortHand: 4, nopeTargeted: 0.6, nopeOther: 0.12, placement: "nearTop", givesCheapest: true,
   },
   rooster: {
-    peekChance: 0.9, remembers: true, dodgeWhenExposed: 0.95, dangerThreshold: 0.15, passAttack: 0.9, idleAttack: 0.15,
+    peekChance: 0.9, remembers: true, dodgeWhenExposed: 0.95, dangerThreshold: 0.15, passAttack: 0.9, idleAttack: 0,
     grabCards: 0.7, shortHand: 5, nopeTargeted: 0.9, nopeOther: 0.05, placement: "cunning", givesCheapest: true,
   },
 };
@@ -101,13 +104,16 @@ function takeTurn(s: GameState, bot: Player, pr: BotProfile): GameState {
   const known = pr.remembers ? s.botKnowledge[bot.id] : [];
   const topKnown = known.length > 0 && known[0] !== null;
   const chickenOnTop = known[0] === "chicken";
+  // Someone else has just put a chicken back and nothing has been drawn since: people tend to put
+  // it on top for the next player. Rooster reads that; the others don't.
+  const suspectTop = pr.placement === "cunning" && !topKnown && s.chickenPutBack !== null && s.chickenPutBack.by !== bot.id && s.chickenPutBack.drawsSince === 0;
 
-  // Look before leaping (unless the top is already known).
+  // Look before leaping (unless the top is already known), always when the top is suspect.
   const peek = has("peek");
-  if (!topKnown && peek && Math.random() < pr.peekChance) return play([peek], undefined, "peeked");
+  if (!topKnown && peek && (suspectTop || Math.random() < pr.peekChance)) return play([peek], undefined, "peeked");
 
-  // A chicken is on top: dodge it. Double Peck is best — the next player draws it.
-  if (chickenOnTop) {
+  // A chicken is (or is probably) on top: dodge it. Double Peck is best — the next player draws it.
+  if (chickenOnTop || suspectTop) {
     const dodge = has("peck") ?? has("skip") ?? has("reverse") ?? has("careful") ?? has("bottom") ?? has("escape") ?? has("shuffle");
     if (dodge) return play([dodge], undefined, "dodged");
   }
@@ -136,10 +142,19 @@ function takeTurn(s: GameState, bot: Player, pr: BotProfile): GameState {
   }
 
   // Three of a kind: ask for an Extinguisher when exposed, from whoever most likely still has one.
+  // Rooster always does; the others only sometimes think of it.
   const triple = findMatching(bot.hand, 3);
-  if (triple && !has("extinguisher") && Math.random() < pr.grabCards) {
+  if (triple && !has("extinguisher") && (pr.placement === "cunning" || Math.random() < pr.grabCards)) {
     const holder = likelyHolder(s, bot, pr);
     if (holder) return play(triple, holder.id, "grabbed", "extinguisher");
+  }
+
+  // Exposed with a pair (and no three of a kind for a sure one): a random steal from whoever most
+  // likely holds an Extinguisher may land one.
+  if (pr.placement === "cunning" && !has("extinguisher") && !triple) {
+    const pair = findMatching(bot.hand, 2);
+    const holder = pair && likelyHolder(s, bot, pr);
+    if (pair && holder) return play(pair, holder.id, "grabbed");
   }
 
   // Grab cards when short on them.

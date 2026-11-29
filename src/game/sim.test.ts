@@ -275,3 +275,61 @@ describe("hand limit", () => {
   });
 });
 
+describe("Rooster", () => {
+  const setup = (difficulty: "hen" | "rooster") => ({ mode: "solo" as const, count: 2, difficulty, handLimit: null, quick: false, expansion: false });
+  /** Nugget's turn, right after you put a chicken back with nothing drawn since. */
+  function afterYouPutOneBack(difficulty: "hen" | "rooster", nugget: CardKind[]) {
+    const s = startGame(setup(difficulty));
+    s.players[0].hand = [];
+    s.players[1].hand = nugget.map((kind, i) => ({ id: 900 + i, kind }));
+    s.players[2].hand = [{ id: 950, kind: "egg" }];
+    s.current = 1;
+    s.chickenPutBack = { by: 0, drawsSince: 0 };
+    // Really put back somewhere below: what's on top is safe, so "drew" can be told apart from "dodged".
+    s.deck = [...s.deck.filter((c) => c.kind !== "chicken"), ...s.deck.filter((c) => c.kind === "chicken")];
+    return s;
+  }
+  const decisions = (s: GameState, n = 200) => Array.from({ length: n }, () => botStep(s));
+
+  it("distrusts the top card right after someone else puts a chicken back: peeks, or dodges", () => {
+    const peeks = decisions(afterYouPutOneBack("rooster", ["peek", "skip", "extinguisher"]));
+    expect(peeks.every((s) => s.discard.some((c) => c.id === 900))).toBe(true); // always peeks first
+    const dodges = decisions(afterYouPutOneBack("rooster", ["skip", "extinguisher"]));
+    expect(dodges.every((s) => s.discard.some((c) => c.id === 900) && s.deck.length === afterYouPutOneBack("rooster", []).deck.length)).toBe(true);
+  });
+
+  it("draws as usual once a card has come off the top, or when it put the chicken back itself", () => {
+    const later = afterYouPutOneBack("rooster", ["skip", "extinguisher"]);
+    later.chickenPutBack = { by: 0, drawsSince: 1 };
+    expect(decisions(later).some((s) => s.players[1].hand.length === 3)).toBe(true); // drew at least sometimes
+    const own = afterYouPutOneBack("rooster", ["skip", "extinguisher"]);
+    own.chickenPutBack = { by: 1, drawsSince: 0 };
+    expect(decisions(own).some((s) => s.players[1].hand.length === 3)).toBe(true);
+  });
+
+  it("Hen doesn't read it", () => {
+    const hen = decisions(afterYouPutOneBack("hen", ["skip", "extinguisher"]));
+    expect(hen.some((s) => s.players[1].hand.length === 3)).toBe(true);
+  });
+
+  it("exposed, steals with a pair from whoever most likely still holds an Extinguisher", () => {
+    const s = startGame(setup("rooster"));
+    s.players[0].hand = [{ id: 800, kind: "skip" }];
+    s.players[1].hand = [{ id: 900, kind: "hen" }, { id: 901, kind: "hen" }, { id: 902, kind: "egg" }, { id: 903, kind: "rooster" }, { id: 904, kind: "chick" }, { id: 905, kind: "favor" }];
+    s.players[2].hand = [{ id: 950, kind: "egg" }, { id: 951, kind: "extinguisher" }];
+    s.extinguishersUsed[0] = 1; // you've used yours
+    s.current = 1;
+    const pairs = decisions(s).filter((t) => t.lastPlay?.cardIds.join() === "900,901");
+    expect(pairs.length).toBeGreaterThan(100); // 70% of the time
+    expect(pairs.every((t) => t.lastPlay?.targetId === 2)).toBe(true);
+  });
+
+  it("holds Double Peck rather than playing it for nothing", () => {
+    const s = startGame(setup("rooster"));
+    s.players[1].hand = [{ id: 900, kind: "peck" }, { id: 901, kind: "extinguisher" }, { id: 902, kind: "egg" }, { id: 903, kind: "hen" }, { id: 904, kind: "chick" }, { id: 905, kind: "rooster" }];
+    s.current = 1;
+    s.deck = s.deck.filter((c) => c.kind !== "chicken"); // nothing to be afraid of
+    expect(decisions(s).every((t) => !t.discard.some((c) => c.id === 900))).toBe(true);
+  });
+});
+
