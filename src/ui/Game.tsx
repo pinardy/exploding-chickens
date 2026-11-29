@@ -47,6 +47,7 @@ import { clearSavedGame, saveGame } from "./savedGame";
 import { BOT_SPEED_PACE, useSettings, vibrate } from "./settings";
 import { addExplosions, loadStats, recordGame, type Stats } from "./stats";
 import { useGameClock } from "./useGameClock";
+import { TUTORIAL_STEPS, tutorialBotStep } from "./tutorial";
 import { useUpdateReady } from "./update";
 import { useSfx } from "./useSfx";
 
@@ -69,11 +70,13 @@ interface Props {
   initialRecorded: number | null;
   /** Restored from storage: in pass & play, hide the hand until someone claims the phone. */
   resumed: boolean;
+  /** The scripted first game: never saved, never counted in the stats. */
+  tutorial?: boolean;
   onExit: () => void;
   onNewGame: () => void;
 }
 
-export function Game({ setup, initial, initialViewer, initialRecorded, resumed, onExit, onNewGame }: Props) {
+export function Game({ setup, initial, initialViewer, initialRecorded, resumed, tutorial = false, onExit, onNewGame }: Props) {
   const [state, setState] = useState(initial);
   // Whose cards the screen shows. Solo: always player 0. Pass & play: whoever last took the phone.
   const [viewer, setViewer] = useState(initialViewer);
@@ -100,7 +103,19 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
   const sheet = state.winner !== null ? null : openSheet;
   const reading = state.winner !== null ? null : openCard;
 
-  useGameClock(state, setState, BOT_SPEED_PACE[settings.botSpeed]);
+  useGameClock(state, setState, BOT_SPEED_PACE[settings.botSpeed], tutorial ? tutorialBotStep : undefined);
+
+  // ---- the tutorial: each step ends when its lesson has happened (or on Next) ----
+  const [tutorialStep, setTutorialStep] = useState(0);
+  const step = tutorial ? (TUTORIAL_STEPS[tutorialStep] ?? null) : null;
+  useEffect(() => {
+    if (step?.done?.(state)) setTutorialStep((i) => i + 1);
+  }, [state, step]);
+  useEffect(() => {
+    if (tutorial && state.winner !== null) skipCoach(); // they've played a whole game: no need for first-game tips
+  }, [tutorial, state.winner]);
+  /** During a tutorial step, only that step's move can be played. */
+  const blocked = (kind: string) => step !== null && !(step.allowPlay as string[] | undefined)?.includes(kind);
   useSfx(state, curtainUp, settings);
 
   // ---- lifetime stats ----
@@ -113,7 +128,7 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
   const soloPlace = state.mode !== "solo" ? null : state.winner === 0 ? 1 : state.outOrder.includes(0) ? state.players.length - state.outOrder.indexOf(0) : null;
   const resultKnown = state.winner !== null || soloPlace !== null;
   useEffect(() => {
-    if (!resultKnown) return;
+    if (!resultKnown || tutorial) return;
     if (recorded.current === null) {
       // Out first of six is 6th; the winner is 1st.
       const solo = soloPlace === null ? null : { difficulty: state.difficulty, won: soloPlace === 1, place: soloPlace };
@@ -124,14 +139,16 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
       return;
     }
     recorded.current = explosions;
-  }, [resultKnown, explosions, soloPlace, state.difficulty]);
+  }, [resultKnown, explosions, soloPlace, state.difficulty, tutorial]);
 
   // Keep the game on the device until it's over. Declared after the stats effect, so what's saved
   // already says whether this game has been counted.
+  // The tutorial leaves the saved game alone: one in progress is still there afterwards.
   useEffect(() => {
+    if (tutorial) return;
     if (state.winner !== null) clearSavedGame();
     else saveGame({ setup, state, viewer, recorded: recorded.current });
-  }, [setup, state, viewer]);
+  }, [setup, state, viewer, tutorial]);
 
   // Draw goes live a moment after it comes back on screen, so a tap aimed at whatever was there
   // before doesn't end your turn. Until then the button is shown as off, not just deaf.
@@ -153,7 +170,7 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
     );
     return () => clearTimeout(t);
   }, [canAct, turnLogId]);
-  const canDraw = canAct && drawLive;
+  const canDraw = canAct && drawLive && (step === null || !!step.allowDraw);
   useEffect(() => {
     if (!drawArmed) return;
     const t = setTimeout(() => setDrawArmed(false), DRAW_ARM_MS);
@@ -163,13 +180,14 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
   // Ignore picks that have left the hand (played, stolen, given away) rather than syncing them in an effect.
   const selected = picked.filter((id) => me.hand.some((c) => c.id === id));
 
-  const playable = myTurn && selected.length > 0 ? canPlay(state, me.id, selected) : null;
+  const wouldPlay = myTurn && selected.length > 0 ? canPlay(state, me.id, selected) : null;
+  const playable = typeof wouldPlay === "string" && blocked(wouldPlay) ? { error: "Not yet: follow the tip above." } : wouldPlay;
   const playKind = typeof playable === "string" ? playable : null;
 
   /** Play `ids` (the selection by default), asking for a target first if the card needs one. */
   const play = (ids: number[] = selected, targetId?: number, named?: CardKind) => {
     const kind = myTurn && ids.length > 0 ? canPlay(state, me.id, ids) : null;
-    if (typeof kind !== "string") return setSelected(ids); // leaves the reason on screen
+    if (typeof kind !== "string" || blocked(kind)) return setSelected(ids); // leaves the reason on screen
     if (needsTarget(kind) && targetId === undefined) {
       setSelected(ids);
       return setChoosingTarget(true);
@@ -240,7 +258,7 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
   useEffect(() => {
     if (selected.length > 0) advanceCoach(1);
   }, [selected.length]);
-  const showCoach = coach < COACH_DONE && canAct;
+  const showCoach = !tutorial && coach < COACH_DONE && canAct;
 
   // ---- out of a solo game: watch, skip to the end, or start again ----
   const spectating = state.mode === "solo" && !me.alive && state.winner === null;
@@ -301,7 +319,26 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
         onShowPile={() => setSheet("pile")}
       />
 
-      {showCoach ? (
+      {step ? (
+        <div className="coach tutorial" role="status" aria-live="polite">
+          <div className="coach-step" aria-hidden="true">
+            {TUTORIAL_STEPS.map((_, i) => (
+              <i key={i} className={i === tutorialStep ? "on" : i < tutorialStep ? "done" : ""} />
+            ))}
+          </div>
+          <p>{step.text}</p>
+          <div className="coach-buttons">
+            <button type="button" className="ghost" onClick={onExit}>
+              Leave tutorial
+            </button>
+            {step.next && (
+              <button type="button" className="secondary" onClick={() => setTutorialStep((i) => i + 1)}>
+                Next
+              </button>
+            )}
+          </div>
+        </div>
+      ) : showCoach ? (
         <div className="coach" role="note">
           <div className="coach-step" aria-hidden="true">
             {COACH_TIPS.map((_, i) => (
@@ -363,6 +400,7 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
           canDraw={canDraw}
           drawArmed={drawArmed}
           active={canAct}
+          point={step?.point}
           onToggle={toggleCard}
           onQuickPlay={quickPlay}
           onHold={setReading}
@@ -382,12 +420,13 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
         <SettingsModal
           onClose={() => setSheet(null)}
           game={{
+            // The tutorial never saved anything, so it mustn't clear a real game in progress.
             onNewGame: () => {
-              clearSavedGame();
+              if (!tutorial) clearSavedGame();
               onNewGame();
             },
             onQuit: () => {
-              clearSavedGame();
+              if (!tutorial) clearSavedGame();
               onExit();
             },
           }}
@@ -411,7 +450,7 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
       )}
       {phase.type === "peek" && <PeekModal cards={phase.cards} onDone={() => setState(dismissPeek)} />}
       {phase.type === "placeChicken" && !showingEvent && cur.isHuman && (
-        <PlaceChickenModal deckSize={state.deck.length} onPlace={(depth) => setState((s) => placeChicken(s, depth))} />
+        <PlaceChickenModal deckSize={state.deck.length} onlyTop={tutorial} onPlace={(depth) => setState((s) => placeChicken(s, depth))} />
       )}
       {phase.type === "favorGive" && playerById(state, phase.giverId).isHuman && (
         <FavorModal
@@ -436,9 +475,16 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
         />
       )}
 
+      {/* A sheet covers the tutorial's panel: repeat the tip above it. */}
+      {step && (phase.type === "peek" || choosingTarget || (phase.type === "placeChicken" && !showingEvent && cur.isHuman)) && (
+        <div className="tutorial-float" aria-hidden="true">
+          {step.text}
+        </div>
+      )}
+
       {state.event && <Boom type={state.event.type} player={playerById(state, state.event.playerId)} />}
       {state.winner !== null && !showingEvent && (
-        <GameOver state={state} viewerId={me.id} stats={stats} onPlayAgain={onNewGame} onMenu={onExit} />
+        <GameOver state={state} viewerId={me.id} stats={stats} onPlayAgain={onNewGame} onMenu={onExit} tutorial={tutorial} />
       )}
     </div>
   );

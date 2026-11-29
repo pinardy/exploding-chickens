@@ -74,6 +74,8 @@ interface Props {
   card: Card;
   small?: boolean;
   selected?: boolean;
+  /** The tutorial is pointing at this card. */
+  nudge?: boolean;
   /** Entry animation delay, for dealing a hand one card at a time. */
   dealDelay?: number;
   onClick?: () => void;
@@ -83,7 +85,7 @@ interface Props {
   onSwipeUp?: () => void;
 }
 
-export function CardView({ card, small, selected, dealDelay, onClick, onHold, onSwipeUp }: Props) {
+export function CardView({ card, small, selected, nudge, dealDelay, onClick, onHold, onSwipeUp }: Props) {
   const info = CARD_INFO[card.kind];
   const timer = useRef<number | null>(null);
   /** Set when a hold or swipe has handled this press, so the click that follows does nothing. */
@@ -91,7 +93,7 @@ export function CardView({ card, small, selected, dealDelay, onClick, onHold, on
   const start = useRef<{ x: number; y: number } | null>(null);
   const { titleRef, subRef } = useFitFace(info.name, info.short);
 
-  const className = ["card", small && "small", selected && "selected", onClick && "selectable"].filter(Boolean).join(" ");
+  const className = ["card", small && "small", selected && "selected", nudge && "nudge", onClick && "selectable"].filter(Boolean).join(" ");
   const style = { "--hue": info.hue, "--deal-delay": dealDelay !== undefined ? `${dealDelay}ms` : undefined } as CSSProperties;
   const face = (
     <>
