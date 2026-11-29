@@ -1136,7 +1136,10 @@ button.gear:active {
 
 /* ---------- card motion ---------- */
 .hand .card {
-  animation: deal-in 0.38s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  /* backwards only: hidden while it waits its turn to be dealt, then the animation lets go.
+     Holding on afterwards (both) would keep overriding transform, and the lift on select
+     would snap instead of easing. */
+  animation: deal-in 0.38s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
   animation-delay: var(--deal-delay, 0ms);
 }
 @keyframes deal-in {

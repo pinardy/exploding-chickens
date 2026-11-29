@@ -51,8 +51,10 @@ import { useSfx } from "./useSfx";
 
 /** A second tap on the same card within this long plays it. */
 const DOUBLE_TAP_MS = 350;
-/** Taps on Draw this soon after your turn starts are ignored: they were meant for whatever was on screen before. */
+/** Draw stays off this long after your turn starts: a tap that soon was meant for whatever was on screen before. */
 const DRAW_GUARD_MS = 500;
+/** …and this long when you come back to the same turn, from a sheet or a card of your own. */
+const DRAW_RETURN_MS = 250;
 /** How long "Tap again to draw" stays armed when draws need confirming. */
 const DRAW_ARM_MS = 2500;
 /** How long the "Your turn" toast stays up. */
@@ -129,14 +131,27 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
     else saveGame({ setup, state, viewer, recorded: recorded.current });
   }, [setup, state, viewer]);
 
-  // Draw becomes live a moment after your turn (or a sheet over it) starts, so a tap aimed at
-  // the previous screen doesn't end your turn.
+  // Draw goes live a moment after it comes back on screen, so a tap aimed at whatever was there
+  // before doesn't end your turn. Until then the button is shown as off, not just deaf.
   const canAct = myTurn && !curtainUp && !showingEvent && sheet === null && !choosingTarget && naming === null;
-  const drawReadyAt = useRef(0);
+  const turnLogId = [...state.log].reverse().find((l) => l.tone === "turn")?.id ?? null;
+  const [drawLive, setDrawLive] = useState(false);
+  /** The turn Draw has already gone live in once (undefined: none yet). */
+  const guardedTurn = useRef<number | null | undefined>(undefined);
   useEffect(() => {
-    if (canAct) drawReadyAt.current = Date.now() + DRAW_GUARD_MS;
     setDrawArmed(false);
-  }, [canAct]);
+    setDrawLive(false);
+    if (!canAct) return;
+    const t = setTimeout(
+      () => {
+        guardedTurn.current = turnLogId;
+        setDrawLive(true);
+      },
+      guardedTurn.current === turnLogId ? DRAW_RETURN_MS : DRAW_GUARD_MS,
+    );
+    return () => clearTimeout(t);
+  }, [canAct, turnLogId]);
+  const canDraw = canAct && drawLive;
   useEffect(() => {
     if (!drawArmed) return;
     const t = setTimeout(() => setDrawArmed(false), DRAW_ARM_MS);
@@ -196,7 +211,7 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
   };
 
   const draw = () => {
-    if (!canAct || Date.now() < drawReadyAt.current) return;
+    if (!canDraw) return;
     if (settings.confirmDraw && !drawArmed) return setDrawArmed(true);
     setDrawArmed(false);
     setSelected([]);
@@ -205,7 +220,6 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
   };
 
   // ---- "Your turn": a toast, a buzz and a glow on the hand when a new turn of yours starts ----
-  const turnLogId = [...state.log].reverse().find((l) => l.tone === "turn")?.id ?? null;
   // Not once there's a winner: the engine points `current` at them without starting a turn.
   const turnMark = cur.id === me.id && me.alive && state.winner === null ? turnLogId : null;
   const [toast, setToast] = useState<number | null>(null);
@@ -271,7 +285,7 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
       <Table
         state={state}
         viewerId={me.id}
-        canDraw={myTurn}
+        canDraw={canDraw}
         drawArmed={drawArmed}
         onDraw={draw}
         onShowPile={() => setSheet("pile")}
@@ -336,7 +350,7 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
           hand={me.hand}
           selected={selected}
           playable={playable}
-          canDraw={myTurn}
+          canDraw={canDraw}
           drawArmed={drawArmed}
           active={canAct}
           onToggle={toggleCard}

@@ -63,6 +63,13 @@ export function Hand({ hand, selected, playable, canDraw, drawArmed, active, onT
   const sorted = useMemo(() => hand.slice().sort(byKind), [hand]);
   const { ref, overlap } = useFan(sorted.length);
 
+  // Each card's entry delay, set once when it first shows up: cards that arrive together (the
+  // opening hand, a scramble) are dealt one after another, and a card drawn later comes
+  // straight in rather than waiting for its place in the row.
+  const dealDelays = useRef(new Map<number, number>()).current;
+  let arriving = 0;
+  for (const c of sorted) if (!dealDelays.has(c.id)) dealDelays.set(c.id, arriving++ * DEAL_STAGGER_MS);
+
   const kind = typeof playable === "string" ? playable : null;
   const error = playable && typeof playable !== "string" ? playable.error : null;
   const first = hand.find((c) => c.id === selected[0]);
@@ -90,12 +97,12 @@ export function Hand({ hand, selected, playable, canDraw, drawArmed, active, onT
       )}
       <div ref={ref} className={`hand ${overlap > 0 ? "fanned" : ""}`} style={{ "--overlap": `${overlap}px` } as CSSProperties}>
         {sorted.length === 0 && <div className="hint empty">No cards in hand.</div>}
-        {sorted.map((c, i) => (
+        {sorted.map((c) => (
           <CardView
             key={c.id}
             card={c}
             selected={selected.includes(c.id)}
-            dealDelay={i * DEAL_STAGGER_MS}
+            dealDelay={dealDelays.get(c.id)}
             onClick={() => onToggle(c.id)}
             onHold={() => onHold(c)}
             onSwipeUp={() => onQuickPlay(c.id)}
