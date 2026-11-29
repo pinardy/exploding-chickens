@@ -13,7 +13,7 @@ function describe(depth: number, deckSize: number): string {
 }
 
 /** Choose how deep in the pile a defused chicken goes back, on a picture of the pile. */
-export function PlaceChickenModal({ deckSize, onPlace }: { deckSize: number; onPlace: (depth: number) => void }) {
+export function PlaceChickenModal({ deckSize, onPlace, onlyTop }: { deckSize: number; onPlace: (depth: number) => void; /** The tutorial: the top is the only choice. */ onlyTop?: boolean }) {
   const [depth, setDepth] = useState(0);
   const stripes = Math.min(deckSize, MAX_STRIPES);
   // Where the chicken sits among the stripes.
@@ -21,7 +21,7 @@ export function PlaceChickenModal({ deckSize, onPlace }: { deckSize: number; onP
 
   return (
     <Modal title="Put the chicken back">
-      <p>{deckSize > 0 ? "Slide to choose where it goes. Nobody else will know." : "Nobody else will know where it went."}</p>
+      <p>{onlyTop ? "This time, put it on top. Nobody else will know." : deckSize > 0 ? "Slide to choose where it goes. Nobody else will know." : "Nobody else will know where it went."}</p>
 
       <div className="pilestrip" aria-hidden="true">
         <span className="end">Top</span>
@@ -39,7 +39,7 @@ export function PlaceChickenModal({ deckSize, onPlace }: { deckSize: number; onP
         <span className="end">Bottom</span>
       </div>
 
-      {deckSize > 0 && (
+      {deckSize > 0 && !onlyTop && (
         <input
           className="depth"
           type="range"
@@ -55,7 +55,7 @@ export function PlaceChickenModal({ deckSize, onPlace }: { deckSize: number; onP
       <p className="depth-label">{describe(depth, deckSize)}</p>
 
       <div className="buttons">
-        {deckSize > 0 && (
+        {deckSize > 0 && !onlyTop && (
           <>
             <button type="button" className="secondary" onClick={() => setDepth(0)}>
               Top
@@ -69,7 +69,7 @@ export function PlaceChickenModal({ deckSize, onPlace }: { deckSize: number; onP
           </>
         )}
         <button type="button" className="wide" onClick={() => onPlace(depth)}>
-          Put it here
+          {onlyTop ? "Put it on top" : "Put it here"}
         </button>
       </div>
     </Modal>

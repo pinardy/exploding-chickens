@@ -15,7 +15,9 @@ export function TargetModal({ kind, targets, onPick, onCancel }: Props) {
         {targets.map((p) => (
           <button key={p.id} type="button" className="secondary" disabled={p.hand.length === 0} onClick={() => onPick(p.id)}>
             <span>{p.name}</span>
-            <span>{p.hand.length} cards</span>
+            <span>
+              {p.hand.length} card{p.hand.length === 1 ? "" : "s"}
+            </span>
           </button>
         ))}
       </div>

@@ -7,7 +7,7 @@ import { BOT_MOVE_MS, BOT_NOPE_MS, EVENT_MS, NOPE_WINDOW_MS } from "./constants"
  * bots making their moves, explosions staying on screen, and the No Way window
  * closing. The engine itself has no notion of time.
  */
-export function useGameClock(state: GameState, setState: Dispatch<SetStateAction<GameState>>, botPace = 1) {
+export function useGameClock(state: GameState, setState: Dispatch<SetStateAction<GameState>>, botPace = 1, stepBot: (s: GameState) => GameState = botStep) {
   // botPace is the bot speed setting. Once no person is left in the game, nobody needs to
   // follow each move closely, whatever the setting.
   const pace = state.players.some((p) => p.isHuman && p.alive) ? botPace : Math.min(botPace, 0.35);
@@ -21,9 +21,9 @@ export function useGameClock(state: GameState, setState: Dispatch<SetStateAction
   useEffect(() => {
     if (bot === null || showingEvent) return;
     const delay = (phaseType === "nopeWindow" ? BOT_NOPE_MS : BOT_MOVE_MS) * pace;
-    const t = setTimeout(() => setState((s) => botStep(s)), delay);
+    const t = setTimeout(() => setState((s) => stepBot(s)), delay);
     return () => clearTimeout(t);
-  }, [state, bot, showingEvent, phaseType, setState, pace]);
+  }, [state, bot, showingEvent, phaseType, setState, pace, stepBot]);
 
   // Explosions and extinguishings get a moment on screen.
   useEffect(() => {

@@ -22,6 +22,8 @@ interface Props {
   drawArmed: boolean;
   /** It's your move: the hand glows. */
   active: boolean;
+  /** Cards the tutorial is pointing at. */
+  point?: CardKind[];
   onToggle: (cardId: number) => void;
   onQuickPlay: (cardId: number) => void;
   onHold: (card: Card) => void;
@@ -102,7 +104,7 @@ function useGlide(row: RefObject<HTMLDivElement>, ids: number[]) {
 }
 
 /** The viewer's cards and the Play / Draw buttons. Tap to select, hold to read, double-tap or swipe up to play. */
-export function Hand({ hand, selected, playable, canDraw, drawArmed, active, onToggle, onQuickPlay, onHold, onPlay, onDraw }: Props) {
+export function Hand({ hand, selected, playable, canDraw, drawArmed, active, point, onToggle, onQuickPlay, onHold, onPlay, onDraw }: Props) {
   const sorted = useMemo(() => hand.slice().sort(byKind), [hand]);
   const { ref, overlap } = useFan(sorted.length);
   useGlide(ref, sorted.map((c) => c.id));
@@ -146,6 +148,7 @@ export function Hand({ hand, selected, playable, canDraw, drawArmed, active, onT
             key={c.id}
             card={c}
             selected={selected.includes(c.id)}
+            nudge={point?.includes(c.kind)}
             dealDelay={dealDelays.get(c.id)}
             onClick={() => onToggle(c.id)}
             onHold={() => onHold(c)}

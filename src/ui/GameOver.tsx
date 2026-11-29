@@ -11,6 +11,8 @@ interface Props {
   stats: Stats | null;
   onPlayAgain: () => void;
   onMenu: () => void;
+  /** The end of the tutorial: what else is in the deck, and where to go next. */
+  tutorial?: boolean;
 }
 
 /** Winner first, then everyone else from last out to first out. */
@@ -21,7 +23,8 @@ function standings(state: GameState): Player[] {
   return [...winner, ...rest, ...unplaced];
 }
 
-export function GameOver({ state, viewerId, stats, onPlayAgain, onMenu }: Props) {
+export function GameOver({ state, viewerId, stats, onPlayAgain, onMenu, tutorial }: Props) {
+  if (tutorial) return <TutorialOver onReplay={onPlayAgain} onPlay={onMenu} />;
   const winner = playerById(state, state.winner!);
   const viewer = playerById(state, viewerId);
   const solo = state.mode === "solo";
@@ -93,5 +96,30 @@ function Record({ stats, difficulty, won }: { stats: Stats; difficulty: Difficul
         )
       )}
     </p>
+  );
+}
+
+/** The tutorial is won: the rest of the deck in a few lines, then a real game. */
+function TutorialOver({ onReplay, onPlay }: { onReplay: () => void; onPlay: () => void }) {
+  return (
+    <div className="over" role="dialog" aria-modal="true" aria-labelledby="over-title">
+      <div className="trophy">🏆</div>
+      <h2 id="over-title">You win!</h2>
+      <p>Last chicken standing wins. That’s the whole game. A few more cards you’ll meet:</p>
+      <ul className="tutorial-cards">
+        <li>✋ <b>No Way</b> cancels someone’s card, and can be answered with another.</li>
+        <li>⚡ <b>Double Peck</b> ends your turn and makes the next player take two.</li>
+        <li>🤝 <b>Favor</b> makes someone hand you a card of their choice.</li>
+        <li>🔀 <b>Coop Shuffle</b> shuffles the pile, and everyone’s Peeks with it.</li>
+      </ul>
+      <p className="tutorial-tip">Press and hold any card to read what it does.</p>
+      {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the tutorial is over; this is the next step */}
+      <button type="button" autoFocus onClick={onPlay}>
+        Play a game
+      </button>
+      <button type="button" className="ghost" onClick={onReplay}>
+        Replay the tutorial
+      </button>
+    </div>
   );
 }

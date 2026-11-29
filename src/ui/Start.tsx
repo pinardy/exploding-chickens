@@ -28,9 +28,10 @@ interface Props {
   onStart: (setup: GameSetup) => void;
   onResume: () => void;
   onDiscardSaved: () => void;
+  onTutorial: () => void;
 }
 
-export function Start({ saved, onStart, onResume, onDiscardSaved }: Props) {
+export function Start({ saved, onStart, onResume, onDiscardSaved, onTutorial }: Props) {
   const [mode, setMode] = useState<Mode>("solo");
   const [bots, setBots] = useState(2);
   const [people, setPeople] = useState(2);
@@ -117,6 +118,17 @@ export function Start({ saved, onStart, onResume, onDiscardSaved }: Props) {
           </button>
         </div>
       )}
+
+      <button
+        type="button"
+        className="secondary learn"
+        onClick={() => {
+          unlockAudio();
+          onTutorial();
+        }}
+      >
+        🎓 {stats.games === 0 ? "New here? Learn to play" : "Learn to play"}
+      </button>
 
       <div className="modes" role="group" aria-label="Game mode">
         <button type="button" className={mode === "solo" ? "" : "off"} onClick={() => setMode("solo")}>
