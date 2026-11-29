@@ -15,7 +15,7 @@ const COUNTS: Record<Mode, number[]> = {
 const LEVELS: { value: Difficulty; label: string; hint: string }[] = [
   { value: "chick", label: "🐥 Chick", hint: "Plays at random. Good for learning." },
   { value: "hen", label: "🐔 Hen", hint: "Peeks, dodges, grabs cards." },
-  { value: "rooster", label: "🐓 Rooster", hint: "Remembers the pile and aims chickens at you." },
+  { value: "rooster", label: "🐓 Rooster", hint: "Remembers the pile, sees through a chicken put back on top, and aims chickens at you." },
 ];
 const BASE_KINDS: CardKind[] = ["chicken", "extinguisher", "skip", "peck", "reverse", "shuffle", "peek", "favor", "noway", "hen"];
 const EXPANSION_KINDS = Object.keys(EXPANSION_RECIPE) as CardKind[];

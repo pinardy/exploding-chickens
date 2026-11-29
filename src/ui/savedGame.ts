@@ -58,6 +58,7 @@ function upgrade(state: GameState): GameState {
   return {
     ...state,
     lastPlay: state.lastPlay ?? null,
+    chickenPutBack: state.chickenPutBack ?? null,
     outOrder: state.outOrder ?? state.players.filter((p) => !p.alive).map((p) => p.id),
     turnsTaken: state.turnsTaken ?? Object.fromEntries(ids.map((id) => [id, 0])),
     botKnowledge: { ...Object.fromEntries(ids.map((id) => [id, []])), ...state.botKnowledge },

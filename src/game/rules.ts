@@ -147,6 +147,7 @@ export function placeChicken(state: GameState, depth: number): GameState {
   const mine = s.botKnowledge[p.id];
   s.deck.splice(idx, 0, s.phase.card);
   forgetPileOrder(s);
+  s.chickenPutBack = { by: p.id, drawsSince: 0 };
   if (mine) {
     // The bot that put it back knows exactly where it is; nobody else does.
     const known = mine.slice();
@@ -359,6 +360,7 @@ function resolveAction(s: GameState, a: PendingAction) {
       }
       const [card] = s.deck.splice(idx, 1);
       for (const k of Object.keys(s.botKnowledge)) s.botKnowledge[Number(k)].splice(idx, 1);
+      if (idx === 0 && s.chickenPutBack) s.chickenPutBack = { ...s.chickenPutBack, drawsSince: s.chickenPutBack.drawsSince + 1 };
       receiveDraw(s, p, card);
       return;
     }
@@ -384,6 +386,7 @@ function resolveAction(s: GameState, a: PendingAction) {
     case "shuffle":
       s.deck = shuffleArray(s.deck);
       forgetPileOrder(s);
+      s.chickenPutBack = null;
       cue(s, "shuffle");
       narrate.shuffled(s);
       return;

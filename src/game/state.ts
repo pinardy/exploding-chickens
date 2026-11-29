@@ -125,6 +125,11 @@ export interface GameState {
   botKnowledge: Record<number, (CardKind | null)[]>;
   /** How many Extinguishers each player has been seen to use. Public information. */
   extinguishersUsed: Record<number, number>;
+  /**
+   * Who last put a defused chicken back, and how many cards have been drawn off the top since.
+   * Public: everyone sees it go back in, just not where. Cleared by a shuffle.
+   */
+  chickenPutBack: { by: number; drawsSince: number } | null;
   quip: Quip | null;
   lastPlay: LastPlay | null;
   /** Player ids in the order they exploded. */
@@ -217,6 +222,7 @@ export function forgetPileOrder(s: GameState) {
 /** The top card left the pile: everyone's picture of it shifts up by one. */
 export function pileTopDrawn(s: GameState) {
   for (const k of Object.keys(s.botKnowledge)) s.botKnowledge[Number(k)].shift();
+  if (s.chickenPutBack) s.chickenPutBack = { ...s.chickenPutBack, drawsSince: s.chickenPutBack.drawsSince + 1 };
 }
 
 // ---------- setup ----------
@@ -263,6 +269,7 @@ export function newGame(setup: GameSetup): GameState {
     sfx: null,
     botKnowledge: Object.fromEntries(players.map((p) => [p.id, []])),
     extinguishersUsed: Object.fromEntries(players.map((p) => [p.id, 0])),
+    chickenPutBack: null,
     quip: null,
     lastPlay: null,
     outOrder: [],
