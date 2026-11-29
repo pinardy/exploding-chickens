@@ -1986,3 +1986,49 @@ input.depth {
   color: var(--barn);
   font-weight: 600;
 }
+
+/* ---------- a new version is ready ---------- */
+.update-ready {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--radius);
+  background: var(--straw);
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+}
+.update-ready button {
+  flex: none;
+  background: var(--ink);
+  color: var(--cream);
+  box-shadow: none;
+  padding: 0.5em 1.1em;
+}
+.update-ready small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+.update-ready.in-sheet {
+  max-width: none;
+}
+button.gear.has-update {
+  position: relative;
+}
+button.gear.has-update::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--barn);
+  box-shadow: 0 0 0 2px var(--table-deep);
+}

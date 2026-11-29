@@ -6,6 +6,7 @@ import { Logo } from "./Logo";
 import { SettingsModal } from "./modals/SettingsModal";
 import type { SavedGame } from "./savedGame";
 import { loadStats } from "./stats";
+import { applyUpdate, useUpdateReady } from "./update";
 
 const COUNTS: Record<Mode, number[]> = {
   solo: Array.from({ length: MAX_PLAYERS - 1 }, (_, i) => i + 1),
@@ -40,6 +41,7 @@ export function Start({ saved, onStart, onResume, onDiscardSaved }: Props) {
   const [expansion, setExpansion] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const stats = loadStats();
+  const updateReady = useUpdateReady();
 
   const count = mode === "solo" ? bots : people;
   const setCount = mode === "solo" ? setBots : setPeople;
@@ -84,6 +86,15 @@ export function Start({ saved, onStart, onResume, onDiscardSaved }: Props) {
             </>
           )}
         </p>
+      )}
+
+      {updateReady && (
+        <div className="update-ready" role="status">
+          <span>✨ A new version is ready.</span>
+          <button type="button" onClick={() => void applyUpdate()}>
+            Update
+          </button>
+        </div>
       )}
 
       {saved && (

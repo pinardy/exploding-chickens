@@ -47,6 +47,7 @@ import { clearSavedGame, saveGame } from "./savedGame";
 import { BOT_SPEED_PACE, useSettings, vibrate } from "./settings";
 import { addExplosions, loadStats, recordGame, type Stats } from "./stats";
 import { useGameClock } from "./useGameClock";
+import { useUpdateReady } from "./update";
 import { useSfx } from "./useSfx";
 
 /** A second tap on the same card within this long plays it. */
@@ -85,6 +86,7 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
   const [openCard, setReading] = useState<Card | null>(null);
   const [drawArmed, setDrawArmed] = useState(false);
   const [settings] = useSettings();
+  const updateReady = useUpdateReady();
 
   const me = state.players[viewer] ?? state.players[0];
   const cur = currentPlayer(state);
@@ -271,7 +273,12 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
     <div className={`game ${hotseat && phase.type === "nopeWindow" ? "concealed" : ""}`}>
       <div className="topbar">
         <h1>Exploding Chickens</h1>
-        <button type="button" className="gear" aria-label="Settings and game menu" onClick={() => setSheet("settings")}>
+        <button
+          type="button"
+          className={`gear ${updateReady ? "has-update" : ""}`}
+          aria-label={updateReady ? "Settings and game menu. A new version is ready." : "Settings and game menu"}
+          onClick={() => setSheet("settings")}
+        >
           ⚙️
         </button>
         <div className="status">{status}</div>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { isMuted, setMuted, unlockAudio } from "../../sounds";
 import { COACH_DONE, resetCoach, useCoachStep } from "../coach";
+import { applyUpdate, useUpdateReady } from "../update";
 import { useSettings, type BotSpeed, type CardSize } from "../settings";
 import { Modal } from "./Modal";
 
@@ -38,6 +39,7 @@ export function SettingsModal({ onClose, game }: { onClose: () => void; game?: G
   const [settings, update] = useSettings();
   const [confirming, setConfirming] = useState<"new" | "quit" | null>(null);
   const coach = useCoachStep();
+  const updateReady = useUpdateReady();
 
   if (game && confirming) {
     const quitting = confirming === "quit";
@@ -58,6 +60,17 @@ export function SettingsModal({ onClose, game }: { onClose: () => void; game?: G
 
   return (
     <Modal title="Settings" onClose={onClose}>
+      {updateReady && (
+        <div className="update-ready in-sheet" role="status">
+          <span>
+            ✨ A new version is ready.
+            {game && <small>Your game is saved: it’ll be waiting under Resume.</small>}
+          </span>
+          <button type="button" onClick={() => void applyUpdate()}>
+            Update
+          </button>
+        </div>
+      )}
       <div className="setting">
         <span>Card size</span>
         <div className="segmented" role="group" aria-label="Card size">
