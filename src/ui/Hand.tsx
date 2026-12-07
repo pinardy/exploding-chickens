@@ -5,8 +5,8 @@ import { CardView } from "./CardView";
 const DEAL_STAGGER_MS = 60;
 /** How long cards take to slide over when one joins or leaves the hand. */
 const GLIDE_MS = 220;
-/** When the hand is too wide, cards overlap, but always leave at least this much of each one showing. */
-const MIN_VISIBLE_PX = 40;
+/** When the hand is too wide, cards overlap, but always leave at least this much of each one showing (a fingertip's worth). */
+const MIN_VISIBLE_PX = 44;
 
 // Same order as the card list, so matching cards sit next to each other.
 const KIND_ORDER = Object.keys(CARD_INFO) as CardKind[];
@@ -24,6 +24,8 @@ interface Props {
   active: boolean;
   /** Cards the tutorial is pointing at. */
   point?: CardKind[];
+  /** A tip or the tutorial needs the space above the hand: keep to one row. */
+  oneRow?: boolean;
   onToggle: (cardId: number) => void;
   onQuickPlay: (cardId: number) => void;
   onHold: (card: Card) => void;
@@ -43,7 +45,7 @@ const TWO_ROWS = "(max-width: 699px) and (min-height: 720px) and (orientation: p
  * Otherwise cards overlap like a hand held in a fan, and past MIN_VISIBLE_PX of overlap the row
  * scrolls.
  */
-function useFan(count: number) {
+function useFan(count: number, maxRows: number) {
   const ref = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState({ overlap: 0, rows: 1 });
   useLayoutEffect(() => {
@@ -64,7 +66,7 @@ function useFan(count: number) {
       const overlapFor = (n: number) => Math.max(0, (n * w + (n - 1) * gap - room) / Math.max(1, n - 1));
       const one = overlapFor(count);
       if (one === 0) return set(0, 1);
-      if (tall?.matches && count >= 4) {
+      if (maxRows >= 2 && tall?.matches && count >= 4) {
         const two = overlapFor(Math.ceil(count / 2));
         if (two <= most) return set(two, 2);
       }
@@ -80,7 +82,7 @@ function useFan(count: number) {
       ro?.disconnect();
       tall?.removeEventListener?.("change", fit);
     };
-  }, [count]);
+  }, [count, maxRows]);
   return { ref, ...layout };
 }
 
@@ -157,9 +159,9 @@ function useGlide(row: RefObject<HTMLDivElement>, ids: number[]) {
 }
 
 /** The viewer's cards and the Play / Draw buttons. Tap to select, hold to read, double-tap or swipe up to play. */
-export function Hand({ hand, selected, playable, canDraw, drawArmed, active, point, onToggle, onQuickPlay, onHold, onPlay, onDraw }: Props) {
+export function Hand({ hand, selected, playable, canDraw, drawArmed, active, point, oneRow, onToggle, onQuickPlay, onHold, onPlay, onDraw }: Props) {
   const sorted = useMemo(() => hand.slice().sort(byKind), [hand]);
-  const { ref, overlap, rows } = useFan(sorted.length);
+  const { ref, overlap, rows } = useFan(sorted.length, oneRow ? 1 : 2);
   useGlide(ref, sorted.map((c) => c.id));
   const { hidden, measure } = useOffscreen(ref, rows === 1, [sorted.length, overlap, rows]);
   /** With two rows, the first card of the second row. */
