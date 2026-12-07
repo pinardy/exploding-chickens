@@ -210,9 +210,11 @@ export function Start({ saved, onStart, onResume, onDiscardSaved, onTutorial }: 
         </label>
       </div>
 
-      <button type="button" className="deal" onClick={deal}>
-        Deal the cards
-      </button>
+      <div className="deal-bar">
+        <button type="button" className="deal" onClick={deal}>
+          Deal the cards
+        </button>
+      </div>
 
       <details className="rules">
         <summary>How to play</summary>

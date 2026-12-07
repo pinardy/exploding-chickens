@@ -549,6 +549,9 @@ button.mute {
 .card.small {
   width: 64px;
   height: 90px;
+  /* A small card you can tap (the hand-limit sheet) is a <button class="card small">:
+     keep the padding meant for small text buttons (button.small) off it. */
+  padding: 0;
 }
 .card.small .band {
   height: 42px;
@@ -556,6 +559,8 @@ button.mute {
 }
 .card.small .title {
   font-size: 0.68rem;
+  /* Narrow card: less padding leaves room for long names like Extinguisher. */
+  padding: 5px 4px 0;
 }
 .card.small .sub {
   display: none;
@@ -930,13 +935,22 @@ button.gear:active {
 .start .deal {
   font-size: 1.05rem;
   padding: 0.8em 1.6em;
-  /* Always reachable: rides the bottom of the screen until you scroll down to it. */
-  position: sticky;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  z-index: 2;
   box-shadow:
     0 3px 0 var(--straw-deep),
     0 8px 22px rgba(0, 0, 0, 0.45);
+}
+/* Always reachable: the Deal button rides the bottom of the screen on a bar that fades the page
+   out behind it, so whatever scrolls underneath never shows through around the button. */
+.start .deal-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  margin: -6px -24px 0;
+  padding: 22px 24px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to bottom, transparent, var(--table-deep) 34%);
 }
 
 /* ---------- settings modal ---------- */
@@ -2086,4 +2100,37 @@ button.learn {
 .tutorial-tip {
   font-size: 0.85rem;
   opacity: 0.85;
+}
+
+/* ---------- short screens: tips scroll inside instead of pushing the hand off-screen ---------- */
+@media (max-height: 640px) and (orientation: portrait) {
+  .game > .coach {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 8px 12px;
+  }
+  /* The arrow would be clipped by the scrolling box. */
+  .game > .coach::after {
+    display: none;
+  }
+  .game > .coach p {
+    font-size: 0.84rem;
+    margin: 2px 0 4px;
+  }
+  /* The log likewise only gets the height left over. */
+  .game > .log {
+    min-height: 0;
+    contain: size;
+  }
+}
+
+/* A sheet's main button stays in reach when its content scrolls (the hand-limit sheet on a small phone). */
+.modal .buttons.sticky {
+  position: sticky;
+  bottom: -18px;
+  margin: 12px -16px -18px;
+  padding: 10px 16px 18px;
+  background: var(--cream);
+  box-shadow: 0 -10px 12px -10px rgba(0, 0, 0, 0.25);
 }
