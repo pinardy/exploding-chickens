@@ -12,12 +12,13 @@ export function DiscardModal({ hand, count, onDiscard }: { hand: Card[]; count: 
       <p>Too many cards. Choose {count === 1 ? "one to let go" : `${count} to let go`}.</p>
       <div className="row">
         {hand.map((c) => (
-          <CardView key={c.id} card={c} small selected={picked.includes(c.id)} onClick={() => toggle(c.id)} />
+          // Full size, as in your hand: these are cards you're choosing between, so names and rules text need to be readable.
+          <CardView key={c.id} card={c} selected={picked.includes(c.id)} onClick={() => toggle(c.id)} />
         ))}
       </div>
-      <div className="buttons">
+      <div className="buttons sticky">
         <button type="button" disabled={picked.length !== count} onClick={() => onDiscard(picked)}>
-          Discard
+          {picked.length === count ? "Discard" : `Discard (${picked.length} of ${count} chosen)`}
         </button>
       </div>
     </Modal>
