@@ -5,6 +5,7 @@ import { ordinal } from "./format";
 import { Logo } from "./Logo";
 import { SettingsModal } from "./modals/SettingsModal";
 import type { SavedGame } from "./savedGame";
+import { loadLastSetup, saveLastSetup } from "./lastSetup";
 import { loadStats } from "./stats";
 import { applyUpdate, useUpdateReady } from "./update";
 
@@ -20,8 +21,6 @@ const LEVELS: { value: Difficulty; label: string; hint: string }[] = [
 const BASE_KINDS: CardKind[] = ["chicken", "extinguisher", "skip", "peck", "reverse", "shuffle", "peek", "favor", "noway", "hen"];
 const EXPANSION_KINDS = Object.keys(EXPANSION_RECIPE) as CardKind[];
 
-const defaultSeats = (): Seat[] => Array.from({ length: MAX_PLAYERS }, (_, i) => ({ name: "", avatar: AVATARS[i] }));
-
 interface Props {
   /** A game left unfinished on this device, if any. */
   saved: SavedGame | null;
@@ -32,14 +31,16 @@ interface Props {
 }
 
 export function Start({ saved, onStart, onResume, onDiscardSaved, onTutorial }: Props) {
-  const [mode, setMode] = useState<Mode>("solo");
-  const [bots, setBots] = useState(2);
-  const [people, setPeople] = useState(2);
-  const [seats, setSeats] = useState<Seat[]>(defaultSeats);
-  const [difficulty, setDifficulty] = useState<Difficulty>("hen");
-  const [handLimit, setHandLimit] = useState(false);
-  const [quick, setQuick] = useState(false);
-  const [expansion, setExpansion] = useState(false);
+  // Everything starts as it was for the last game dealt on this device.
+  const [last] = useState(loadLastSetup);
+  const [mode, setMode] = useState<Mode>(last.mode);
+  const [bots, setBots] = useState(last.bots);
+  const [people, setPeople] = useState(last.people);
+  const [seats, setSeats] = useState<Seat[]>(last.seats);
+  const [difficulty, setDifficulty] = useState<Difficulty>(last.difficulty);
+  const [handLimit, setHandLimit] = useState(last.handLimit);
+  const [quick, setQuick] = useState(last.quick);
+  const [expansion, setExpansion] = useState(last.expansion);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const stats = loadStats();
   const updateReady = useUpdateReady();
@@ -59,6 +60,7 @@ export function Start({ saved, onStart, onResume, onDiscardSaved, onTutorial }: 
   const deal = () => {
     unlockAudio();
     play("shuffle");
+    saveLastSetup({ mode, bots, people, seats, difficulty, handLimit, quick, expansion });
     onStart({ mode, count, seats: mode === "hotseat" ? seats.slice(0, people) : undefined, difficulty, handLimit: handLimit ? HAND_LIMIT : null, quick, expansion });
   };
 
