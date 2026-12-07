@@ -238,6 +238,8 @@ button.mute {
 .rules summary {
   cursor: pointer;
   font-weight: 600;
+  /* A full 44px row to tap, not just the 22px line of text. */
+  padding: 11px 0;
 }
 .rules ul {
   padding-left: 1.1em;
@@ -375,7 +377,7 @@ button.mute {
 }
 .pile-hint {
   font-size: 0.75rem;
-  opacity: 0.7;
+  opacity: 0.85;
 }
 .pile.draw.ready {
   animation: pulse 1.4s ease-in-out infinite;
@@ -542,7 +544,7 @@ button.mute {
 }
 .card .sub {
   padding: 3px 7px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   line-height: 1.2;
   color: var(--ink-soft);
 }
@@ -558,7 +560,7 @@ button.mute {
   font-size: 1.5rem;
 }
 .card.small .title {
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   /* Narrow card: less padding leaves room for long names like Extinguisher. */
   padding: 5px 4px 0;
 }
@@ -826,7 +828,7 @@ button.mute {
   font-size: calc(0.78rem * var(--card-scale));
 }
 .hand .card .sub {
-  font-size: calc(0.7rem * var(--card-scale));
+  font-size: calc(0.75rem * var(--card-scale));
 }
 .card {
   -webkit-touch-callout: none;
@@ -1345,7 +1347,7 @@ button.gear:active {
   font-size: 0.74rem;
 }
 .opponents.compact .seat .count {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 .opponents.compact .seat .fan {
   display: none;
@@ -1614,7 +1616,7 @@ button.gear:active {
   align-items: center;
   gap: 4px;
   margin-right: -6px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .known-label {
@@ -1809,7 +1811,7 @@ button.small {
 input.depth {
   width: 100%;
   accent-color: var(--barn);
-  height: 32px;
+  height: 44px;
   margin: 0;
 }
 .modal p.depth-label {
@@ -2104,7 +2106,7 @@ button.learn {
 }
 
 /* ---------- short screens: tips scroll inside instead of pushing the hand off-screen ---------- */
-@media (max-height: 640px) and (orientation: portrait) {
+@media (max-height: 700px) and (orientation: portrait) {
   .game > .coach {
     min-height: 0;
     overflow-y: auto;
@@ -2185,4 +2187,42 @@ button.learn {
 }
 .hand-more.right {
   right: 2px;
+}
+
+/* ---------- touch targets: at least 44px to tap, the usual guideline for fingers ---------- */
+/* Cards, the log and the selected-card line size themselves; everything else gets the minimum. */
+button:not(.card):not(.log):not(.selinfo) {
+  min-height: 44px;
+}
+.choice button {
+  min-width: 44px;
+}
+.seatrow input {
+  min-height: 44px;
+}
+
+/* ---------- narrow phones: opponents' names fit at five to a row ---------- */
+@media (max-width: 360px) {
+  .opponents.compact {
+    gap: 4px;
+  }
+  .opponents.compact .seat {
+    padding: 6px 1px;
+  }
+  .opponents.compact .seat .name {
+    letter-spacing: -0.01em;
+  }
+}
+
+/* ---------- narrow phones: the count buttons get their own line under their label ---------- */
+@media (max-width: 400px) {
+  .choice {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 6px;
+  }
+  .choice span {
+    flex-basis: 100%;
+    margin-right: 0;
+  }
 }

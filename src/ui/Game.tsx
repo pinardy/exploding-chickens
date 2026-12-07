@@ -401,6 +401,7 @@ export function Game({ setup, initial, initialViewer, initialRecorded, resumed, 
           drawArmed={drawArmed}
           active={canAct}
           point={step?.point}
+          oneRow={step !== null || showCoach}
           onToggle={toggleCard}
           onQuickPlay={quickPlay}
           onHold={setReading}
